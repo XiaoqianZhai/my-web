@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   courseExists,
   isAssignmentStatus,
+  isUniqueConstraintError,
   isValidDueDate,
   saveAssignment,
 } from "@/lib/assignments";
@@ -48,6 +49,17 @@ export async function POST(request: Request) {
     console.log(`POST ${pathname} 201`);
     return NextResponse.json(assignment, { status: 201 });
   } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      console.log(`POST ${pathname} 409`);
+      return NextResponse.json(
+        {
+          errors: {
+            title: "You already have an assignment with this title in this course.",
+          },
+        },
+        { status: 409 },
+      );
+    }
     console.error("Failed to save assignment:", error);
     console.log(`POST ${pathname} 500`);
     return NextResponse.json(

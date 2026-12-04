@@ -84,7 +84,7 @@ export default function AssignmentsManager({
 
       const body = await response.json().catch(() => null);
 
-      if (response.status === 400 && body?.errors) {
+      if (body?.errors) {
         setFieldErrors(body.errors);
         return;
       }
