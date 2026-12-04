@@ -1,23 +1,22 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import path from "node:path";
+import { prisma } from "@/lib/prisma";
 
 export type Course = {
-  id: string;
+  id: number;
   code: string;
   name: string;
+  termId: number;
   term: string;
   notes: string;
 };
 
 export type CourseFieldErrors = Partial<
-  Record<"code" | "name" | "term" | "notes", string>
+  Record<"code" | "name" | "termId" | "notes", string>
 >;
 
 export function validateCourse(values: {
   code: string;
   name: string;
-  term: string;
+  termId: number;
   notes: string;
 }): CourseFieldErrors {
   const errors: CourseFieldErrors = {};
@@ -28,8 +27,8 @@ export function validateCourse(values: {
   if (!values.name.trim()) {
     errors.name = "Course name can't be blank.";
   }
-  if (!values.term.trim()) {
-    errors.term = "Term can't be blank.";
+  if (!Number.isInteger(values.termId) || values.termId < 1) {
+    errors.termId = "Pick a term.";
   }
   if (!values.notes.trim()) {
     errors.notes = "Notes can't be blank.";
@@ -39,74 +38,104 @@ export function validateCourse(values: {
 }
 
 export async function getCourses(): Promise<Course[]> {
-  return readCoursesFile();
+  const courses = await prisma.course.findMany({
+    orderBy: { id: "asc" },
+    include: { term: { select: { name: true } } },
+  });
+  return courses.map(mapCourse);
 }
 
-export async function getCourseById(id: string): Promise<Course | undefined> {
-  const courses = await readCoursesFile();
-  return courses.find((course) => course.id === id);
+export async function getCourseById(id: number): Promise<Course | undefined> {
+  const course = await prisma.course.findUnique({
+    where: { id },
+    include: { term: { select: { name: true } } },
+  });
+  return course ? mapCourse(course) : undefined;
 }
 
-export async function saveCourse(course: Omit<Course, "id">): Promise<Course> {
-  const courses = await readCoursesFile();
-  const newCourse: Course = { id: randomUUID(), ...course };
-  courses.push(newCourse);
-  await writeCoursesFile(courses);
-  return newCourse;
+export async function saveCourse(values: {
+  code: string;
+  name: string;
+  termId: number;
+  notes: string;
+}): Promise<Course> {
+  const course = await prisma.course.create({
+    data: {
+      code: values.code,
+      name: values.name,
+      notes: values.notes,
+      termId: values.termId,
+    },
+    include: { term: { select: { name: true } } },
+  });
+  return mapCourse(course);
 }
 
 export async function updateCourse(
-  id: string,
-  updates: Omit<Course, "id">,
+  id: number,
+  values: {
+    code: string;
+    name: string;
+    termId: number;
+    notes: string;
+  },
 ): Promise<Course | undefined> {
-  const courses = await readCoursesFile();
-  const index = courses.findIndex((course) => course.id === id);
-  if (index === -1) {
-    return undefined;
-  }
-
-  const updated: Course = { id, ...updates };
-  courses[index] = updated;
-  await writeCoursesFile(courses);
-  return updated;
-}
-
-export async function deleteCourse(id: string): Promise<boolean> {
-  const courses = await readCoursesFile();
-  const remaining = courses.filter((course) => course.id !== id);
-  if (remaining.length === courses.length) {
-    return false;
-  }
-
-  await writeCoursesFile(remaining);
-  return true;
-}
-
-function getFilePath(): string {
-  return path.join(process.cwd(), "content", "courses.json");
-}
-
-async function readCoursesFile(): Promise<Course[]> {
-  const filePath = getFilePath();
-
   try {
-    const parsed = JSON.parse(await readFile(filePath, "utf8"));
-    if (!Array.isArray(parsed)) {
-      throw new Error("courses.json does not contain a JSON array");
-    }
-    return parsed;
+    const course = await prisma.course.update({
+      where: { id },
+      data: {
+        code: values.code,
+        name: values.name,
+        notes: values.notes,
+        termId: values.termId,
+      },
+      include: { term: { select: { name: true } } },
+    });
+    return mapCourse(course);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw error;
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2025"
+    ) {
+      return undefined;
     }
-    return [];
+    throw error;
   }
 }
 
-async function writeCoursesFile(courses: Course[]): Promise<void> {
-  const filePath = getFilePath();
-  await mkdir(path.dirname(filePath), { recursive: true });
-  const tempPath = `${filePath}.tmp`;
-  await writeFile(tempPath, JSON.stringify(courses, null, 2) + "\n", "utf8");
-  await rename(tempPath, filePath);
+export async function deleteCourse(id: number): Promise<boolean> {
+  try {
+    await prisma.course.delete({ where: { id } });
+    return true;
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2025"
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function mapCourse(course: {
+  id: number;
+  code: string;
+  name: string;
+  notes: string;
+  termId: number;
+  term: { name: string };
+}): Course {
+  return {
+    id: course.id,
+    code: course.code,
+    name: course.name,
+    termId: course.termId,
+    term: course.term.name,
+    notes: course.notes,
+  };
 }

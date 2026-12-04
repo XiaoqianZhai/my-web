@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCourses, saveCourse, validateCourse } from "@/lib/courses";
+import { termExists } from "@/lib/terms";
 import { readJsonObject } from "@/lib/read-json-object";
 
 export async function GET(request: Request) {
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   const values = {
     code: typeof record.code === "string" ? record.code : "",
     name: typeof record.name === "string" ? record.name : "",
-    term: typeof record.term === "string" ? record.term : "",
+    termId: parseId(record.termId),
     notes: typeof record.notes === "string" ? record.notes : "",
   };
 
@@ -42,11 +43,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ errors: fieldErrors }, { status: 400 });
   }
 
+  if (!(await termExists(values.termId))) {
+    console.log(`POST ${pathname} 400`);
+    return NextResponse.json(
+      { errors: { termId: "That term doesn't exist." } },
+      { status: 400 },
+    );
+  }
+
   try {
     const course = await saveCourse({
       code: values.code.trim(),
       name: values.name.trim(),
-      term: values.term.trim(),
+      termId: values.termId,
       notes: values.notes.trim(),
     });
     console.log(`POST ${pathname} 201`);
@@ -59,4 +68,14 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+}
+
+function parseId(value: unknown): number {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    return Number(value);
+  }
+  return Number.NaN;
 }

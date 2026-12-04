@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Course } from "@/lib/courses";
+import type { Term } from "@/lib/terms";
 import CourseCard from "./CourseCard";
 import FormField from "./FormField";
+import SelectField from "./SelectField";
 
 type CourseFormValues = {
   code: string;
   name: string;
-  term: string;
+  termId: string;
   notes: string;
 };
 
@@ -17,7 +19,7 @@ type CourseFormFieldErrors = Partial<Record<keyof CourseFormValues, string>>;
 const initialCourseFormValues: CourseFormValues = {
   code: "",
   name: "",
-  term: "",
+  termId: "",
   notes: "",
 };
 
@@ -29,14 +31,15 @@ const secondaryButtonClasses =
 
 export default function CoursesManager() {
   const [courses, setCourses] = useState<Course[] | null>(null);
+  const [terms, setTerms] = useState<Term[]>([]);
   const [listError, setListError] = useState("");
   const [values, setValues] = useState(initialCourseFormValues);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<CourseFormFieldErrors>({});
   const [errorMessage, setErrorMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [pending, setPending] = useState(false);
-  const [deletingId, setDeletingId] = useState("");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -62,13 +65,34 @@ export default function CoursesManager() {
       }
     }
 
+    async function loadTerms() {
+      try {
+        const response = await fetch("/api/terms");
+        if (!response.ok) {
+          throw new Error("Request failed");
+        }
+        const data = await response.json();
+        if (!cancelled) {
+          setTerms(data);
+        }
+      } catch {
+        if (!cancelled) {
+          setTerms([]);
+        }
+      }
+    }
+
     loadCourses();
+    loadTerms();
     return () => {
       cancelled = true;
     };
   }, [refreshKey]);
 
-  function updateValue(field: keyof CourseFormValues, value: string) {
+  function updateValue(
+    field: keyof CourseFormValues,
+    value: string,
+  ) {
     setValues((prev) => ({ ...prev, [field]: value }));
   }
 
@@ -82,7 +106,7 @@ export default function CoursesManager() {
     setValues({
       code: course.code,
       name: course.name,
-      term: course.term,
+      termId: String(course.termId),
       notes: course.notes,
     });
     setEditingId(course.id);
@@ -106,7 +130,7 @@ export default function CoursesManager() {
         {
           method: editingId ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(values),
+          body: JSON.stringify({ ...values, termId: Number(values.termId) }),
         },
       );
 
@@ -138,8 +162,8 @@ export default function CoursesManager() {
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!window.confirm("Delete this course? This cannot be undone.")) {
+  async function handleDelete(id: number) {
+    if (!window.confirm("Delete this course? Its assignments are deleted too. This cannot be undone.")) {
       return;
     }
 
@@ -172,7 +196,7 @@ export default function CoursesManager() {
         "Could not reach the server. Please check your connection and try again.",
       );
     } finally {
-      setDeletingId("");
+      setDeletingId(null);
     }
   }
 
@@ -201,13 +225,20 @@ export default function CoursesManager() {
           error={fieldErrors.name}
         />
 
-        <FormField
+        <SelectField
           id="course-term"
           label="Term"
-          name="term"
-          value={values.term}
-          onChange={(event) => updateValue("term", event.target.value)}
-          error={fieldErrors.term}
+          name="termId"
+          options={terms.map((term) => ({
+            value: String(term.id),
+            label: term.name,
+          }))}
+          value={values.termId}
+          placeholder="Pick a term…"
+          onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+            updateValue("termId", event.target.value)
+          }
+          error={fieldErrors.termId}
         />
 
         <FormField

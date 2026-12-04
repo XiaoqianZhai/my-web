@@ -5,6 +5,7 @@ import {
   updateCourse,
   validateCourse,
 } from "@/lib/courses";
+import { termExists } from "@/lib/terms";
 import { readJsonObject } from "@/lib/read-json-object";
 
 export async function GET(
@@ -14,8 +15,14 @@ export async function GET(
   const { id } = await context.params;
   const pathname = new URL(request.url).pathname;
 
+  const courseId = Number.parseInt(id, 10);
+  if (Number.isNaN(courseId) || courseId < 1) {
+    console.log(`GET ${pathname} 404`);
+    return NextResponse.json({ error: "Course not found." }, { status: 404 });
+  }
+
   try {
-    const course = await getCourseById(id);
+    const course = await getCourseById(courseId);
     if (!course) {
       console.log(`GET ${pathname} 404`);
       return NextResponse.json({ error: "Course not found." }, { status: 404 });
@@ -39,6 +46,12 @@ export async function PUT(
   const { id } = await context.params;
   const pathname = new URL(request.url).pathname;
 
+  const courseId = Number.parseInt(id, 10);
+  if (Number.isNaN(courseId) || courseId < 1) {
+    console.log(`PUT ${pathname} 404`);
+    return NextResponse.json({ error: "Course not found." }, { status: 404 });
+  }
+
   const parsed = await readJsonObject(request);
   if (parsed.error) {
     console.log(`PUT ${pathname} ${parsed.error.status}`);
@@ -49,7 +62,7 @@ export async function PUT(
   const values = {
     code: typeof record.code === "string" ? record.code : "",
     name: typeof record.name === "string" ? record.name : "",
-    term: typeof record.term === "string" ? record.term : "",
+    termId: parseId(record.termId),
     notes: typeof record.notes === "string" ? record.notes : "",
   };
 
@@ -59,11 +72,19 @@ export async function PUT(
     return NextResponse.json({ errors: fieldErrors }, { status: 400 });
   }
 
+  if (!(await termExists(values.termId))) {
+    console.log(`PUT ${pathname} 400`);
+    return NextResponse.json(
+      { errors: { termId: "That term doesn't exist." } },
+      { status: 400 },
+    );
+  }
+
   try {
-    const updated = await updateCourse(id, {
+    const updated = await updateCourse(courseId, {
       code: values.code.trim(),
       name: values.name.trim(),
-      term: values.term.trim(),
+      termId: values.termId,
       notes: values.notes.trim(),
     });
     if (!updated) {
@@ -89,8 +110,14 @@ export async function DELETE(
   const { id } = await context.params;
   const pathname = new URL(request.url).pathname;
 
+  const courseId = Number.parseInt(id, 10);
+  if (Number.isNaN(courseId) || courseId < 1) {
+    console.log(`DELETE ${pathname} 404`);
+    return NextResponse.json({ error: "Course not found." }, { status: 404 });
+  }
+
   try {
-    const deleted = await deleteCourse(id);
+    const deleted = await deleteCourse(courseId);
     if (!deleted) {
       console.log(`DELETE ${pathname} 404`);
       return NextResponse.json({ error: "Course not found." }, { status: 404 });
@@ -105,4 +132,14 @@ export async function DELETE(
       { status: 500 },
     );
   }
+}
+
+function parseId(value: unknown): number {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    return Number(value);
+  }
+  return Number.NaN;
 }

@@ -28,10 +28,10 @@ async function main() {
     where: {
       courseId_title: { courseId: course.id, title: "Assignment 2 Portfolio Website" },
     },
-    update: {},
+    update: { dueDate: new Date("2026-09-18T00:00:00.000Z"), status: "GRADED" },
     create: {
       title: "Assignment 2 Portfolio Website",
-      dueDate: new Date("2026-09-18T23:59:00"),
+      dueDate: new Date("2026-09-18T00:00:00.000Z"),
       status: "GRADED",
       courseId: course.id,
     },
@@ -41,10 +41,10 @@ async function main() {
     where: {
       courseId_title: { courseId: course.id, title: "Midterm Expanded Portfolio" },
     },
-    update: {},
+    update: { dueDate: new Date("2026-10-16T00:00:00.000Z"), status: "GRADED" },
     create: {
       title: "Midterm Expanded Portfolio",
-      dueDate: new Date("2026-10-16T23:59:00"),
+      dueDate: new Date("2026-10-16T00:00:00.000Z"),
       status: "GRADED",
       courseId: course.id,
     },
@@ -54,10 +54,10 @@ async function main() {
     where: {
       courseId_title: { courseId: course.id, title: "Assignment 3 Database Application" },
     },
-    update: {},
+    update: { dueDate: new Date("2026-12-11T00:00:00.000Z"), status: "ASSIGNED" },
     create: {
       title: "Assignment 3 Database Application",
-      dueDate: new Date("2026-12-11T23:59:00"),
+      dueDate: new Date("2026-12-11T00:00:00.000Z"),
       status: "ASSIGNED",
       courseId: course.id,
     },
