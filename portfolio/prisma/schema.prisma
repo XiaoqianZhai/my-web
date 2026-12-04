@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Term {
+  id      Int      @id @default(autoincrement())
+  name    String   @unique
+  courses Course[]
+
+  @@map("terms")
+}
+
+model Course {
+  id          Int          @id @default(autoincrement())
+  code        String
+  name        String
+  notes       String
+  termId      Int          @map("term_id")
+  term        Term         @relation(fields: [termId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  assignments Assignment[]
+
+  @@unique([termId, code])
+  @@map("courses")
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  SUBMITTED
+  GRADED
+}
+
+model Assignment {
+  id       Int              @id @default(autoincrement())
+  title    String
+  dueDate  DateTime         @map("due_date")
+  status   AssignmentStatus @default(ASSIGNED)
+  courseId Int              @map("course_id")
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([courseId, title])
+  @@map("assignments")
+}
