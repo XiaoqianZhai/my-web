@@ -1,6 +1,6 @@
 # Prompt log
 
-Prompt log for Assignment 2 (portfolio website), Viber session. Some prompts were drafted with help from Claude.
+Prompt log for Assignment 2 (portfolio website), Viber session..
 
 Only the major prompts that built the assignment are listed; setup, git/SSH and other housekeeping messages are left out.
 
